@@ -1,0 +1,12 @@
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.env
+.git
+.gitignore
+*.md
+staticfiles/
+media/
+*.sqlite3
