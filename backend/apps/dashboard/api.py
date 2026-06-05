@@ -152,7 +152,7 @@ def por_condominio(request, condominio_id: int):
 
 @router.get("/alertas-recientes/")
 def alertas_recientes(request):
-    limite = request.query_params.get("limite", 10)
+    limite = request.GET.get("limite", 10)
     alertas = Alerta.objects.filter(
         resuelta=False,
     ).select_related("maquina").order_by("-created_at")[:int(limite)]
@@ -170,7 +170,7 @@ def alertas_recientes(request):
 
 @router.get("/ventas-por-dia/", response=list[VentaDiariaSchema])
 def ventas_por_dia(request):
-    dias = int(request.query_params.get("dias", 30))
+    dias = int(request.GET.get("dias", 30))
     hoy = timezone.now().date()
     inicio = hoy - timedelta(days=dias)
 
@@ -199,7 +199,7 @@ def ventas_por_dia(request):
 
 @router.get("/top-productos/", response=list[TopProductoSchema])
 def top_productos(request):
-    limite = int(request.query_params.get("limite", 10))
+    limite = int(request.GET.get("limite", 10))
 
     ventas = RegistroInventario.objects.filter(
         tipo_cambio=TipoCambioInventario.VENTA.value,
@@ -280,18 +280,23 @@ def metricas_mantenimiento(request):
         "fecha_completado", "fecha_inicio"
     ))
     duraciones_validas = [(fc, fi) for fc, fi in duraciones if fc and fi]
-    promedio = 0
+    promedio = 0.0
     if duraciones_validas:
         total_minutos = sum(
-            (fc - fi).total_seconds() / 60
+            abs((fc - fi).total_seconds()) / 60
             for fc, fi in duraciones_validas
         )
-        promedio = round(total_minutos / len(duraciones_validas), 0)
+        promedio = round(total_minutos / len(duraciones_validas), 1)
 
-    por_tipo = list(completados.values("tipo").annotate(
+    por_tipo_raw = list(completados.values("tipo").annotate(
         cantidad=Count("id"),
         costo_total=Sum(F("costo_repuestos") + F("costo_mano_obra")),
     ).order_by("-cantidad"))
+    por_tipo = [{
+        "tipo": p["tipo"],
+        "cantidad": p["cantidad"],
+        "costo_total": float(p["costo_total"] or 0),
+    } for p in por_tipo_raw]
 
     return {
         "total_completados": completados.count(),
@@ -305,7 +310,7 @@ def metricas_mantenimiento(request):
 
 @router.get("/tendencia-inventario/", response=list[TendenciaSchema])
 def tendencia_inventario(request):
-    dias = int(request.query_params.get("dias", 14))
+    dias = int(request.GET.get("dias", 14))
     hoy = timezone.now().date()
     inicio = hoy - timedelta(days=dias)
 
@@ -333,7 +338,7 @@ def tendencia_inventario(request):
 
 @router.get("/actividad-reciente/", response=list[ActividadRecienteSchema])
 def actividad_reciente(request):
-    limite = int(request.query_params.get("limite", 15))
+    limite = int(request.GET.get("limite", 15))
 
     ultimas_ventas = list(RegistroInventario.objects.filter(
         tipo_cambio=TipoCambioInventario.VENTA.value,
