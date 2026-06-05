@@ -242,3 +242,51 @@ export interface DashboardResumen {
   stock_promedio: number;
   maquinas_stock_bajo: number;
 }
+
+export interface VentaDiaria {
+  fecha: string;
+  ventas: number;
+  ingresos: number;
+}
+
+export interface TopProducto {
+  id: number;
+  nombre: string;
+  categoria: string;
+  unidades_vendidas: number;
+  ingresos: number;
+}
+
+export interface StockCategoria {
+  categoria: string;
+  stock_actual: number;
+  capacidad_total: number;
+  porcentaje: number;
+}
+
+export interface DistribucionAlertas {
+  tipo: string;
+  cantidad: number;
+  severidad: string;
+}
+
+export interface MetricasMantenimiento {
+  total_completados: number;
+  costo_total: number;
+  duracion_promedio: number;
+  por_tipo: { tipo: string; cantidad: number; costo_total: number | null }[];
+}
+
+export interface TendenciaInventario {
+  fecha: string;
+  valor: number;
+}
+
+export interface ActividadReciente {
+  id: number;
+  tipo: string;
+  titulo: string;
+  maquina: string;
+  fecha: string;
+  severidad: string | null;
+}
