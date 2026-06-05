@@ -3,18 +3,55 @@ set -e
 
 echo "🚀 VendoManager - Iniciando..."
 
-# Esperar a que PostgreSQL esté disponible
-echo "⏳ Esperando PostgreSQL..."
-while ! pg_isready -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USER" > /dev/null 2>&1; do
+# Parse DATABASE_URL using Python to extract connection details
+if [ -n "$DATABASE_URL" ]; then
+    echo "⏳ Parseando DATABASE_URL..."
+    DB_HOST=$(python -c "import os,sys; from urllib.parse import urlparse; u=urlparse(os.environ['DATABASE_URL']); print(u.hostname or 'localhost')")
+    DB_PORT=$(python -c "import os,sys; from urllib.parse import urlparse; u=urlparse(os.environ['DATABASE_URL']); print(u.port or 5432)")
+    DB_USER=$(python -c "import os,sys; from urllib.parse import urlparse; u=urlparse(os.environ['DATABASE_URL']); print(u.username or 'postgres')")
+    echo "   → Host: $DB_HOST, Port: $DB_PORT, User: $DB_USER"
+fi
+DB_HOST=${DB_HOST:-${PGHOST:-localhost}}
+DB_PORT=${DB_PORT:-${PGPORT:-5432}}
+DB_USER=${DB_USER:-${PGUSER:-vendomanager}}
+
+# Esperar PostgreSQL (con timeout de 30s)
+echo "⏳ Esperando PostgreSQL en $DB_HOST:$DB_PORT..."
+TIMEOUT=30
+COUNT=0
+while ! pg_isready -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" > /dev/null 2>&1; do
+    COUNT=$((COUNT + 1))
+    if [ $COUNT -ge $TIMEOUT ]; then
+        echo "⚠️ Timeout esperando PostgreSQL, intentando continuar..."
+        break
+    fi
     sleep 1
 done
 echo "✅ PostgreSQL disponible"
 
-# Esperar a que Redis esté disponible
+# Esperar Redis (con timeout)
 echo "⏳ Esperando Redis..."
-while ! redis-cli -h "$REDIS_HOST" -p "${REDIS_PORT:-6379}" ping > /dev/null 2>&1; do
-    sleep 1
-done
+if [ -n "$REDIS_URL" ]; then
+    COUNT=0
+    while ! redis-cli -u "$REDIS_URL" ping > /dev/null 2>&1; do
+        COUNT=$((COUNT + 1))
+        if [ $COUNT -ge $TIMEOUT ]; then
+            echo "⚠️ Timeout esperando Redis, intentando continuar..."
+            break
+        fi
+        sleep 1
+    done
+else
+    COUNT=0
+    while ! redis-cli -h "${REDIS_HOST:-localhost}" -p "${REDIS_PORT:-6379}" ping > /dev/null 2>&1; do
+        COUNT=$((COUNT + 1))
+        if [ $COUNT -ge $TIMEOUT ]; then
+            echo "⚠️ Timeout esperando Redis, intentando continuar..."
+            break
+        fi
+        sleep 1
+    done
+fi
 echo "✅ Redis disponible"
 
 # Migraciones

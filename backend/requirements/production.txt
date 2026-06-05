@@ -2,5 +2,4 @@
 
 gunicorn==23.0.0
 uvicorn==0.34.0
-django-sentry==0.2.4
-sentinel-sdk==0.0.1
+sentry-sdk>=2.0,<3.0
